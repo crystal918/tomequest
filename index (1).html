@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TomeQuest: Study Dungeon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- JSZip for EPUB/PPTX (requires internet) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <!-- PDF.js for scrollable PDF text layer (falls back to iframe if unavailable) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0b1020;
+      --bg-elev: #121a30;
+      --panel: #16203a;
+      --panel-2: #1c2949;
+      --text: #eef2ff;
+      --muted: #a5b4cf;
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #6366f1;
+      --accent-2: #10b981;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --reader-bg: #0f172a;
+      --reader-text: #e2e8f0;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
+      --pdf-invert: invert(0.92) hue-rotate(180deg);
+    }
+
+    [data-theme="light"] {
+      --bg: #f6f1e7;
+      --bg-elev: #efe7d6;
+      --panel: #fffcf5;
+      --panel-2: #f3ecdd;
+      --text: #22201c;
+      --muted: #665f53;
+      --border: rgba(34, 32, 28, 0.14);
+      --accent: #4f46e5;
+      --accent-2: #059669;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --reader-bg: #fbf7ef;
+      --reader-text: #26221c;
+      --shadow: 0 10px 26px rgba(34, 32, 28, 0.08);
+      --pdf-invert: none;
+    }
+
+    [data-theme="purple"] {
+      --bg: #120b24;
+      --bg-elev: #1b1136;
+      --panel: #221644;
+      --panel-2: #2c1d57;
+      --text: #f3e8ff;
+      --muted: #c4b5fd;
+      --border: rgba(216, 180, 254, 0.18);
+      --accent: #a855f7;
+      --accent-2: #2dd4bf;
+      --danger: #fb7185;
+      --warn: #fbbf24;
+      --reader-bg: #191033;
+      --reader-text: #ede9fe;
+      --shadow: 0 12px 32px rgba(10, 4, 24, 0.48);
+      --pdf-invert: invert(0.9) hue-rotate(180deg) saturate(0.85);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; font-family: "Inter", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); font-size: 16px; }
+    body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+
+    .app-shell { max-width: 1200px; margin: 0 auto; padding: 14px 14px 40px; }
+
+    /* Header */
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow); margin-bottom: 14px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 200px; }
+    .brand-badge { width: 46px; height: 46px; border-radius: 14px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; font-size: 1.4rem; flex-shrink: 0; }
+    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 0.78rem; color: var(--muted); }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    @media (max-width: 560px) {
+      .topbar { padding: 12px; }
+      .top-actions { width: 100%; }
+      .top-actions .btn, .top-actions .theme-select { flex: 1 1 auto; }
+    }
+
+    /* Buttons & Inputs (min 44px tap target, min 0.75rem text) */
+    .btn, .theme-select {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover, .theme-select:hover { border-color: var(--accent); }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #4f46e5); border-color: transparent; color: #fff; }
+    .btn-success { background: linear-gradient(135deg, var(--accent-2), #059669); border-color: transparent; color: #fff; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    [data-theme="light"] .btn-danger { color: #b91c1c; }
+    .btn-sm { min-height: 44px; padding: 6px 12px; font-size: 0.8rem; }
+    .btn-pulse { animation: pulseGlow 0.9s ease 2; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.0); }
+      50% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0.45); }
+    }
+
+    /* Storage warning */
+    .storage-warning { display: none; padding: 12px 14px; border-radius: 14px; background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.5); color: var(--text); font-size: 0.82rem; margin-bottom: 12px; }
+    .storage-warning.show { display: block; }
+
+    /* Stats row */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; }
+    .stat-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 1.2rem; font-weight: 800; margin-top: 4px; }
+
+    .bars-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .progress-card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; }
+    .progress-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; margin-bottom: 8px; }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: var(--bg-elev); overflow: hidden; border: 1px solid var(--border); }
+    .progress-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); transition: width 0.25s ease; }
+
+    /* Main Grid */
+    .main-grid { display: grid; grid-template-columns: 1.05fr 1.25fr; gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 16px; box-shadow: var(--shadow); }
+    .panel h2 { margin: 0 0 10px; font-size: 1.02rem; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+    /* Monster cards */
+    .monster-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .monster-card { background: var(--panel-2); border: 2px solid var(--border); border-radius: 14px; padding: 10px; cursor: pointer; text-align: left; color: var(--text); font-family: inherit; transition: border-color 0.15s ease, transform 0.12s ease; }
+    .monster-card:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .monster-card.active { border-color: var(--accent-2); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25); }
+    .monster-emoji { font-size: 1.5rem; }
+    .monster-name { font-weight: 700; font-size: 0.86rem; margin-top: 4px; }
+    .monster-meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    /* Custom timer */
+    .custom-timer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 10px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border); }
+    .custom-timer-row label { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+    .num-input { width: 84px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); padding: 6px 10px; font-family: inherit; font-size: 0.88rem; }
+
+    /* Arena */
+    .arena-stage { display: flex; justify-content: space-around; align-items: center; gap: 10px; padding: 18px 12px; border-radius: 16px; background: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.18), transparent 70%), var(--bg-elev); border: 1px solid var(--border); margin-bottom: 12px; }
+    .fighter { text-align: center; }
+    .fighter-sprite { font-size: 2.6rem; display: inline-block; animation: bob 2.2s ease-in-out infinite; }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    .fighter-label { font-size: 0.78rem; font-weight: 700; margin-top: 4px; }
+    .timer-display { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; letter-spacing: 0.02em; }
+    .hp-wrap { margin: 10px 0 12px; }
+    .hp-label { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; }
+    .arena-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .arena-controls .btn { flex: 1 1 120px; }
+
+    /* Comfort & Save Safety */
+    .settings-box { margin-top: 14px; padding: 12px; border-radius: 14px; background: var(--bg-elev); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+    .settings-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.82rem; }
+    .save-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .save-actions-group { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    /* Loot & Log */
+    .loot-list, .log-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .loot-pill { padding: 6px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 0.76rem; font-weight: 600; }
+    .log-list { flex-direction: column; max-height: 140px; overflow-y: auto; }
+    .log-item { font-size: 0.78rem; color: var(--muted); padding: 6px 8px; border-radius: 8px; background: var(--bg-elev); }
+
+    /* Study Workspace */
+    .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .tab-btn { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--muted); font-family: inherit; font-weight: 700; font-size: 0.82rem; cursor: pointer; }
+    .tab-btn.active { background: var(--accent); border-color: transparent; color: #fff; }
+
+    .dropzone { border: 2px dashed var(--border); border-radius: 14px; padding: 18px; text-align: center; background: var(--bg-elev); cursor: pointer; transition: border-color 0.15s ease; }
+    .dropzone:hover { border-color: var(--accent); }
+    .dropzone p { margin: 6px 0 0; font-size: 0.78rem; color: var(--muted); }
+
+    .reader-toolbar { display: none; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; padding: 8px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border); }
+    .reader-toolbar.open { display: flex; }
+    .file-name-badge { font-size: 0.78rem; font-weight: 700; color: var(--text); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
+
+    .reader-viewport {
+      display: none;
+      width: 100%;
+      height: 62vh;
+      min-height: 460px;
+      overflow-y: auto;
+      padding: 20px;
+      border-radius: 14px;
+      background: var(--reader-bg);
+      color: var(--reader-text);
+      border: 1px solid var(--border);
+      line-height: 1.75;
+      font-size: 16px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .reader-viewport.open { display: block; }
+    .doc-card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; white-space: pre-wrap; }
+    .doc-card-header { font-size: 0.78rem; font-weight: 700; color: var(--accent-2); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+
+    .pdf-frame { display: none; width: 100%; height: 480px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+    .pdf-frame.open { display: block; }
+    .pdf-frame.dark-pdf { filter: var(--pdf-invert); }
+
+    .reader-progress-wrap { display: none; margin-top: 8px; }
+    .reader-progress-wrap.open { display: block; }
+    .reader-progress-meta { display: flex; justify-content: space-between; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
+
+    /* Browser */
+    .browser-pane { display: none; }
+    .browser-pane.open { display: block; }
+    .browser-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .url-input { flex: 1 1 200px; min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); font-family: inherit; font-size: 0.85rem; }
+    .browser-note { font-size: 0.76rem; color: var(--muted); margin: 0 0 8px; }
+    .browser-frame { width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+
+    /* Full-screen Focus Mode */
+    body.focus-mode { overflow: hidden; }
+    body.focus-mode .topbar,
+    body.focus-mode .storage-warning,
+    body.focus-mode .stats-grid,
+    body.focus-mode .bars-row,
+    body.focus-mode .arena-panel { display: none !important; }
+    body.focus-mode .app-shell { max-width: 100vw; width: 100vw; padding: 0; margin: 0; }
+    body.focus-mode .main-grid { display: block; }
+    body.focus-mode .workspace-panel {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      border: none;
+      padding: 8px 12px 78px;
+      display: flex;
+      flex-direction: column;
+      z-index: 40;
+    }
+    body.focus-mode .workspace-panel > h2 { display: none; }
+    body.focus-mode.has-file .tab-bar,
+    body.focus-mode.has-file .dropzone { display: none; }
+    body.focus-mode .reader-viewport,
+    body.focus-mode .pdf-frame,
+    body.focus-mode .browser-frame {
+      flex: 1 1 auto;
+      height: 100%;
+      min-height: 0;
+    }
+    body.focus-mode #readerPane {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    body.focus-mode #browserPane.open {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .reader-viewport {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    /* Floating Focus Dock */
+    .focus-dock {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      width: min(96vw, 760px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      z-index: 60;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    body.focus-mode .focus-dock { display: flex; }
+    .dock-info { display: flex; align-items: center; gap: 10px; font-size: 0.86rem; font-weight: 700; }
+    .dock-timer { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--accent-2); }
+    .dock-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    /* Modals */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(5, 8, 20, 0.72); z-index: 100; align-items: center; justify-content: center; padding: 14px; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(100%, 520px); max-height: 90vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 18px; box-shadow: var(--shadow); position: relative; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .modal-head h3 { margin: 0; font-size: 1.05rem; font-weight: 800; }
+    .modal-close { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 1.2rem; cursor: pointer; display: grid; place-items: center; }
+    .modal-input { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-elev); color: var(--text); padding: 10px 12px; font-family: inherit; font-size: 0.9rem; margin: 10px 0; }
+
+    /* Stats chart */
+    .stats-kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+    .chart-14d { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; align-items: end; height: 140px; padding: 12px 8px 6px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border); }
+    .chart-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+    .chart-bar { width: 100%; min-height: 4px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--accent-2), var(--accent)); }
+    .chart-day { font-size: 0.75rem; color: var(--muted); }
+
+    /* Batch 3: Notes, Tags, Badges */
+    .notes-box { display: none; margin-top: 8px; padding: 10px; border-radius: 12px; background: var(--bg-elev); border: 1px solid var(--border); }
+    .notes-box.open { display: block; }
+    .notes-box textarea { width: 100%; min-height: 80px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); padding: 8px 10px; font-family: inherit; font-size: 0.85rem; resize: vertical; }
+    .badge-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .badge-pill { padding: 6px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700; border: 1px solid var(--border); background: var(--bg-elev); color: var(--muted); }
+    .badge-pill.unlocked { background: rgba(16, 185, 129, 0.16); border-color: var(--accent-2); color: var(--text); }
+    .subject-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  
+    /* Restored loot cards + rarity colours */
+    :root, [data-theme="dark"], [data-theme="purple"] { --rare-common:#b8b2cf; --rare-uncommon:#2ee59d; --rare-rare:#59a5ff; --rare-epic:#c77dff; --rare-legendary:#ffd166; }
+    [data-theme="light"] { --rare-common:#6b6480; --rare-uncommon:#0f8a5f; --rare-rare:#1d6fd1; --rare-epic:#8a3fc7; --rare-legendary:#a66f00; }
+    .loot-list { flex-direction: column; }
+    .loot-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--border); width: 100%; }
+    .loot-icon { font-size: 1.4rem; flex-shrink: 0; }
+    .loot-body { flex: 1; min-width: 0; }
+    .loot-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .loot-name { font-weight: 700; font-size: 0.85rem; }
+    .rarity-badge { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; border: 1px solid currentColor; border-radius: 999px; padding: 1px 7px; }
+    .loot-desc { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .loot-qty { font-weight: 700; font-size: 0.85rem; }
+    .fighter-sprite svg { width: 84px; height: 84px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">⚔️</div>
+        <div>
+          <h1>TomeQuest: Study Dungeon</h1>
+          <p>Read deeply. Slay distractions. Rest with Luma.</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="btn btn-sm" id="btnOpenStats" type="button">📊 Stats</button>
+        <button class="btn btn-sm" id="btnOpenTutorial" type="button">🎓 Tutorial</button>
+        <button class="btn btn-sm" id="btnOpenBreak" type="button">🔥 Luma Break</button>
+        <button class="btn btn-sm" id="btnSoundToggle" type="button">🔇 SFX Off</button>
+        <select class="theme-select" id="themeSelect" aria-label="Choose Theme">
+          <option value="dark">🌙 Dark</option>
+          <option value="light">☀️ Light</option>
+          <option value="purple">🔮 Purple</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="storage-warning" id="storageWarning">
+      ⚠️ Your browser storage is unavailable or nearly full. Use <strong>Export Save</strong> below so you don't lose progress.
+    </div>
+
+    <!-- Top Stats -->
+    <section class="stats-grid">
+      <div class="stat-card"><div class="stat-label">⚔️ Hero Level</div><div class="stat-val" id="statLevel">Lv 1</div></div>
+      <div class="stat-card"><div class="stat-label">🔥 Streak</div><div class="stat-val" id="statStreak">0 days</div></div>
+      <div class="stat-card"><div class="stat-label">🪙 Gold</div><div class="stat-val" id="statGold">0</div></div>
+      <div class="stat-card"><div class="stat-label">🏅 Tomes Done</div><div class="stat-val" id="statTomes">0</div></div>
+      <div class="stat-card"><div class="stat-label">⏱️ Today</div><div class="stat-val" id="statToday">0 min</div></div>
+    </section>
+
+    <!-- Progress Bars -->
+    <section class="bars-row">
+      <div class="progress-card">
+        <div class="progress-head"><span>✨ Hero XP</span><span id="xpLabel">0 / 100 XP</span></div>
+        <div class="progress-track"><div class="progress-fill" id="xpFill"></div></div>
+      </div>
+      <div class="progress-card">
+        <div class="progress-head"><span>🎯 Daily Goal</span><span id="goalLabel">0 / 60 min</span></div>
+        <div class="progress-track"><div class="progress-fill" id="goalFill"></div></div>
+      </div>
+    </section>
+
+    <!-- Main Grid -->
+    <section class="main-grid">
+      <!-- Left: Battle Arena -->
+      <div class="panel arena-panel">
+        <h2><span>🏰 Choose Your Foe</span></h2>
+        <div class="monster-grid" id="monsterGrid"></div>
+
+        <div class="custom-timer-row">
+          <label for="customMinutes">Custom sprint (10–90 min):</label>
+          <input class="num-input" id="customMinutes" type="number" min="10" max="90" value="30" />
+          <button class="btn btn-sm" id="btnSetCustom" type="button">Set Custom</button>
+        </div>
+
+        <div class="custom-timer-row">
+          <label for="sprintSubject">Subject / Tag:</label>
+          <input class="url-input" id="sprintSubject" type="text" placeholder="e.g. Python, Stats, Networks" style="flex:1 1 150px;" />
+        </div>
+
+        <div class="arena-stage">
+          <div class="fighter">
+            <span class="fighter-sprite">🧙</span>
+            <div class="fighter-label">Hero</div>
+          </div>
+          <div>
+            <div class="timer-display" id="timerDisplay">25:00</div>
+            <div style="text-align:center; font-size:0.76rem; color:var(--muted);" id="arenaStatus">Ready for battle</div>
+          </div>
+          <div class="fighter">
+            <span class="fighter-sprite" id="monsterSprite">👺</span>
+            <div class="fighter-label" id="monsterName">Scroll Goblin</div>
+          </div>
+        </div>
+
+        <div class="hp-wrap">
+          <div class="hp-label"><span id="hpText">Monster HP</span><span id="hpPct">100%</span></div>
+          <div class="progress-track"><div class="progress-fill" id="hpFill" style="width:100%;"></div></div>
+        </div>
+
+        <div class="arena-controls">
+          <button class="btn btn-success" id="btnStart" type="button">⚔️ Start Sprint</button>
+          <button class="btn" id="btnPause" type="button" disabled>⏸ Pause</button>
+          <button class="btn btn-danger" id="btnFlee" type="button" disabled>🏃 Flee</button>
+        </div>
+
+        <div class="settings-box">
+          <div class="settings-row">
+            <label><input type="checkbox" id="reduceMotionToggle" /> Reduce motion</label>
+            <label>Volume <input type="range" id="volumeSlider" min="0" max="100" value="50" style="vertical-align:middle;" /></label>
+          </div>
+          <div class="settings-row">
+            <label for="dailyGoalInput">Daily goal (min):</label>
+            <input class="num-input" id="dailyGoalInput" type="number" min="10" max="240" value="60" />
+          </div>
+          <div class="save-actions">
+            <div class="save-actions-group">
+              <button class="btn btn-sm" id="btnExportSave" type="button">⬇️ Export Save</button>
+              <button class="btn btn-sm" id="btnImportSave" type="button">⬆️ Import Save</button>
+              <input type="file" id="importSaveInput" accept="application/json" hidden />
+            </div>
+            <button class="btn btn-danger btn-sm" id="btnResetSave" type="button">🗑️ Reset Save</button>
+          </div>
+        </div>
+
+        <h2 style="margin-top:14px;">🎒 Loot Bag</h2>
+        <div class="loot-list" id="lootList"></div>
+
+        <h2 style="margin-top:14px;">📜 Battle Log</h2>
+        <div class="log-list" id="logList"></div>
+      </div>
+
+      <!-- Right: Study Workspace -->
+      <div class="panel workspace-panel">
+        <h2>
+          <span>📖 Study Workspace</span>
+          <button class="btn btn-sm" id="btnToggleFullscreen" type="button">⛶ Fullscreen</button>
+        </h2>
+
+        <div class="tab-bar">
+          <button class="tab-btn active" id="tabReader" type="button">📖 File Reader</button>
+          <button class="tab-btn" id="tabBrowser" type="button">🌐 Study Browser</button>
+        </div>
+
+        <!-- Reader Pane -->
+        <div id="readerPane">
+          <div class="dropzone" id="dropzone">
+            <strong>Click or drop a file here to read</strong>
+            <p>Supports .txt, .md, .pdf, .epub, and .pptx (EPUB/PPTX needs internet)</p>
+            <input type="file" id="fileInput" accept=".txt,.md,.pdf,.epub,.pptx" hidden />
+          </div>
+
+          <div class="reader-toolbar" id="readerToolbar">
+            <span class="file-name-badge" id="fileNameBadge">No file</span>
+            <button class="btn btn-sm" id="btnFontDec" type="button">A-</button>
+            <button class="btn btn-sm" id="btnFontInc" type="button">A+</button>
+            <button class="btn btn-sm" id="btnLineSpace" type="button">↕ 1.75</button>
+            <button class="btn btn-sm" id="btnToggleNotes" type="button">📝 Notes</button>
+            <button class="btn btn-sm" id="btnOpenQuiz" type="button">🧠 Quiz Me</button>
+            <button class="btn btn-sm" id="btnResumePos" type="button" style="display:none;">↩ Resume</button>
+            <button class="btn btn-sm" id="btnTogglePdfDark" type="button" style="display:none;">🌙 Dark PDF</button>
+            <button class="btn btn-sm btn-danger" id="btnCloseFile" type="button">✕ Close</button>
+          </div>
+
+          <div class="notes-box" id="notesBox">
+            <div style="font-size:0.78rem; font-weight:700; margin-bottom:6px;">📝 Notes for this file (auto-saved)</div>
+            <textarea id="fileNotesInput" placeholder="Write key takeaways, definitions, or questions here..."></textarea>
+          </div>
+
+          <div class="reader-viewport" id="readerViewport"></div>
+          <iframe class="pdf-frame" id="pdfFrame" title="PDF Viewer"></iframe>
+
+          <div class="reader-progress-wrap" id="readerProgressWrap">
+            <div class="reader-progress-meta"><span>Reading progress</span><span id="readerProgressText">0%</span></div>
+            <div class="progress-track"><div class="progress-fill" id="readerProgressFill"></div></div>
+          </div>
+        </div>
+
+        <!-- Browser Pane -->
+        <div class="browser-pane" id="browserPane">
+          <p class="browser-note">Note: Many sites block embedding inside an app. Use <strong>Open in new tab</strong> if a page stays blank.</p>
+          <div class="browser-bar">
+            <input class="url-input" id="browserUrl" type="url" placeholder="https://en.wikipedia.org" value="https://en.wikipedia.org" />
+            <button class="btn btn-primary btn-sm" id="btnBrowserGo" type="button">Go</button>
+            <a class="btn btn-sm" id="btnBrowserExt" href="https://en.wikipedia.org" target="_blank" rel="noopener noreferrer">Open in new tab ↗</a>
+          </div>
+          <iframe class="browser-frame" id="browserFrame" src="about:blank" title="Study Browser"></iframe>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Focus Dock -->
+  <div class="focus-dock" id="focusDock">
+    <div class="dock-info">
+      <span id="dockSprite">👺</span>
+      <span id="dockName">Scroll Goblin</span>
+      <span class="dock-timer" id="dockTimer">25:00</span>
+    </div>
+    <div class="dock-actions">
+      <button class="btn btn-sm" id="btnDockPause" type="button">⏸ Pause</button>
+      <button class="btn btn-danger btn-sm" id="btnDockFlee" type="button">🏃 Flee</button>
+      <button class="btn btn-primary btn-sm" id="btnExitFocus" type="button">⚔️ Show Arena</button>
+    </div>
+  </div>
+
+  <!-- Anti-Skim Modal -->
+  <div class="modal-backdrop" id="skimModalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🦉 Luma: Speed-Scroll Busted!</h3>
+        <button class="modal-close" id="btnCloseSkim" type="button">×</button>
+      </div>
+      <p style="font-size:0.86rem; color:var(--muted); margin-top:0;">Whoa, you scrolled way too fast! To prove you actually read that section, write a short summary (at least <strong>4 words</strong>) that includes at least <strong>2 real words</strong> from the text you just scrolled past:</p>
+      <input class="modal-input" id="skimInput" type="text" placeholder="Summarize what you just read..." />
+      <div style="color:var(--danger); font-size:0.8rem; min-height:20px;" id="skimError"></div>
+      <button class="btn btn-success" id="btnSubmitSkim" type="button" style="width:100%;">Verify & Continue</button>
+    </div>
+  </div>
+
+  <!-- Tome Completed Modal -->
+  <div class="modal-backdrop" id="completeModalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🏅 Tome Completed! (+15 XP)</h3>
+        <button class="modal-close" id="btnCloseComplete" type="button">×</button>
+      </div>
+      <p style="font-size:0.88rem; color:var(--muted);">Awesome work finishing this file! Your sprint timer is paused so you can pick your next file.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+        <button class="btn btn-success" id="btnPickNextFile" type="button" style="flex:1;">📂 Pick Next File</button>
+        <button class="btn" id="btnResumeAfterComplete" type="button" style="flex:1;">Continue Sprint</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Modal -->
+  <div class="modal-backdrop" id="statsModalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>📊 14-Day Study Stats</h3>
+        <button class="modal-close" id="btnCloseStats" type="button">×</button>
+      </div>
+      <div class="stats-kpis">
+        <div class="stat-card"><div class="stat-label">Total Minutes</div><div class="stat-val" id="kpiTotalMin">0</div></div>
+        <div class="stat-card"><div class="stat-label">Sessions Done</div><div class="stat-val" id="kpiSessions">0</div></div>
+        <div class="stat-card"><div class="stat-label">Current Streak</div><div class="stat-val" id="kpiStreak">0d</div></div>
+        <div class="stat-card"><div class="stat-label">Best Streak</div><div class="stat-val" id="kpiBestStreak">0d</div></div>
+      </div>
+      <div class="chart-14d" id="chart14d"></div>
+      <h4 style="margin:14px 0 6px; font-size:0.88rem;">🏷️ Minutes by Subject</h4>
+      <div class="subject-list" id="subjectList"></div>
+      <h4 style="margin:14px 0 6px; font-size:0.88rem;">🏅 Badges & Achievements</h4>
+      <div class="badge-grid" id="badgeGrid"></div>
+    </div>
+  </div>
+
+  <!-- Quiz Me Modal -->
+  <div class="modal-backdrop" id="quizModalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🧠 Luma: Quiz Me on This Section</h3>
+        <button class="modal-close" id="btnCloseQuiz" type="button">×</button>
+      </div>
+      <p style="font-size:0.85rem; color:var(--muted); margin-top:0;">Type 3 key points from what you just read to lock it in and earn <strong>+20 XP</strong>:</p>
+      <input class="modal-input" id="quizPt1" type="text" placeholder="Key point 1..." />
+      <input class="modal-input" id="quizPt2" type="text" placeholder="Key point 2..." />
+      <input class="modal-input" id="quizPt3" type="text" placeholder="Key point 3..." />
+      <div style="color:var(--danger); font-size:0.8rem; min-height:18px;" id="quizError"></div>
+      <button class="btn btn-success" id="btnSubmitQuiz" type="button" style="width:100%;">Complete Mini-Battle (+20 XP)</button>
+    </div>
+  </div>
+
+  <!-- Tutorial Modal -->
+  <div class="modal-backdrop" id="tutorialModalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="tutTitle">🦉 Welcome to TomeQuest</h3>
+        <button class="modal-close" id="btnCloseTutorial" type="button">×</button>
+      </div>
+      <p id="tutBody" style="font-size:0.9rem; line-height:1.6; color:var(--muted);"></p>
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:14px;">
+        <button class="btn btn-sm" id="btnTutPrev" type="button">Back</button>
+        <button class="btn btn-primary btn-sm" id="btnTutNext" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Luma Campfire Break Modal -->
+  <div class="modal-backdrop" id="breakModalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🔥 Luma's Campfire Eye-Rest Break</h3>
+        <button class="modal-close" id="btnCloseBreak" type="button">×</button>
+      </div>
+      <p style="font-size:0.84rem; color:var(--muted); margin-top:0;">Look away from dense text for 20 seconds. Tap the firefly to follow it with your eyes, or blink slowly as you breathe.</p>
+      <div class="firefly-box" id="fireflyBox">
+        <button class="firefly" id="fireflyBtn" type="button" aria-label="Catch the firefly" style="left:45%; top:40%;"></button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <span style="font-size:0.82rem; font-weight:700;" id="fireflyScore">Fireflies tapped: 0</span>
+        <button class="btn btn-sm" id="btnBlinkTip" type="button">Blink & Breathe</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "focus_dungeon_save_v1";
+
+    const MONSTERS = [
+      { id: "slime", name: "Procrastination Slime", emoji: "🟢", minutes: 5, gold: 15, xp: 20,
+        svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 46 Q10 18 32 14 Q54 18 52 46 Q52 54 32 54 Q12 54 12 46 Z" fill="#2ee59d" stroke="#0d3b29" stroke-width="3.5"/>
+            <ellipse cx="24" cy="24" rx="5" ry="3" fill="#a8ffda" opacity="0.75"/>
+            <circle cx="24" cy="34" r="4" fill="#0e0b1a"/>
+            <circle cx="40" cy="34" r="4" fill="#0e0b1a"/>
+            <circle cx="25" cy="33" r="1.3" fill="#fff"/>
+            <circle cx="41" cy="33" r="1.3" fill="#fff"/>
+            <path d="M26 44 Q32 48 38 44" stroke="#0d3b29" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </svg>` },
+      { id: "goblin", name: "Distraction Goblin", emoji: "👺", minutes: 15, gold: 45, xp: 60,
+        svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 24 L2 18 L14 34 Z" fill="#ff9f43" stroke="#2d1706" stroke-width="3"/>
+            <path d="M54 24 L62 18 L50 34 Z" fill="#ff9f43" stroke="#2d1706" stroke-width="3"/>
+            <rect x="14" y="16" width="36" height="30" rx="10" fill="#ff9f43" stroke="#2d1706" stroke-width="3.5"/>
+            <rect x="20" y="26" width="10" height="6" rx="2" fill="#0e0b1a"/>
+            <rect x="34" y="26" width="10" height="6" rx="2" fill="#0e0b1a"/>
+            <circle cx="25" cy="29" r="2" fill="#ff4d6d"/>
+            <circle cx="39" cy="29" r="2" fill="#ff4d6d"/>
+            <path d="M22 40 L26 36 L30 40 L34 36 L38 40 L42 36" stroke="#fff" stroke-width="2.5" fill="none"/>
+            <rect x="20" y="46" width="24" height="10" rx="3" fill="#5d4cff" stroke="#2d1706" stroke-width="3"/>
+          </svg>` },
+      { id: "boss", name: "Burnout Boss", emoji: "😈", minutes: 60, gold: 100, xp: 120,
+        svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <path d="M16 18 L8 4 L26 14 Z" fill="#ffd166" stroke="#260812" stroke-width="3"/>
+            <path d="M48 18 L56 4 L38 14 Z" fill="#ffd166" stroke="#260812" stroke-width="3"/>
+            <rect x="12" y="14" width="40" height="36" rx="8" fill="#ff4d6d" stroke="#260812" stroke-width="3.5"/>
+            <path d="M20 26 L30 30 L20 34 Z" fill="#ffd166"/>
+            <path d="M44 26 L34 30 L44 34 Z" fill="#ffd166"/>
+            <path d="M20 42 Q32 36 44 42" stroke="#260812" stroke-width="4" fill="none"/>
+            <rect x="24" y="42" width="4" height="5" fill="#fff"/>
+            <rect x="36" y="42" width="4" height="5" fill="#fff"/>
+            <rect x="18" y="50" width="28" height="8" rx="3" fill="#2b1230" stroke="#260812" stroke-width="2.5"/>
+          </svg>` },
+      { id: "marathon", name: "Marathon Dragon", emoji: "🐉", minutes: 120, gold: 250, xp: 300,
+        svg: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 22 L4 8 L22 16 Z" fill="#c77dff" stroke="#1b092e" stroke-width="3"/>
+            <path d="M52 22 L60 8 L42 16 Z" fill="#c77dff" stroke="#1b092e" stroke-width="3"/>
+            <rect x="14" y="16" width="36" height="34" rx="10" fill="#7c6cff" stroke="#1b092e" stroke-width="3.5"/>
+            <circle cx="24" cy="30" r="4.5" fill="#ffd166"/>
+            <circle cx="40" cy="30" r="4.5" fill="#ffd166"/>
+            <circle cx="24" cy="30" r="2" fill="#1b092e"/>
+            <circle cx="40" cy="30" r="2" fill="#1b092e"/>
+            <path d="M22 42 Q32 48 42 42" stroke="#ffd166" stroke-width="3" fill="none" stroke-linecap="round"/>
+          </svg>` }
+    ];
+
+    // Funny RPG loot table (restored from the original version)
+const LOOT_TABLE = [
+      {
+        id: "rusty_spoon",
+        name: "Rusty Spoon of Focus",
+        icon: "🥄",
+        rarity: "Common",
+        color: "var(--rare-common)",
+        desc: "+2 willpower when stirring lukewarm coffee."
+      },
+      {
+        id: "sticky_note",
+        name: "Cursed Sticky Note",
+        icon: "📝",
+        rarity: "Common",
+        color: "var(--rare-common)",
+        desc: "Says 'DO THIS NOW' in increasingly dramatic handwriting."
+      },
+      {
+        id: "closed_tabs_scroll",
+        name: "Scroll of Closed Tabs",
+        icon: "📜",
+        rarity: "Uncommon",
+        color: "var(--rare-uncommon)",
+        desc: "Banishes 47 forgotten browser tabs back to the shadow realm."
+      },
+      {
+        id: "endless_tea",
+        name: "Mug of Endless Tea",
+        icon: "🍵",
+        rarity: "Uncommon",
+        color: "var(--rare-uncommon)",
+        desc: "Somehow still warm three commits later."
+      },
+      {
+        id: "dnd_amulet",
+        name: "Amulet of Do Not Disturb",
+        icon: "🧿",
+        rarity: "Rare",
+        color: "var(--rare-rare)",
+        desc: "Reflects incoming group-chat notifications with 100% accuracy."
+      },
+      {
+        id: "mechanical_ring",
+        name: "Ring of Clicky Keys",
+        icon: "💍",
+        rarity: "Rare",
+        color: "var(--rare-rare)",
+        desc: "Adds dramatic audio feedback to every line of code."
+      },
+      {
+        id: "void_hoodie",
+        name: "Void Hoodie",
+        icon: "🧥",
+        rarity: "Epic",
+        color: "var(--rare-epic)",
+        desc: "+10 Stealth against distractions and unsolicited small talk."
+      },
+      {
+        id: "crown_done",
+        name: "Crown of Shipped v1",
+        icon: "👑",
+        rarity: "Legendary",
+        color: "var(--rare-legendary)",
+        desc: "Forged in the fires of actually finishing a side project."
+      }
+    ];
+
+    function defaultState() {
+      return {
+        level: 1,
+        xp: 0,
+        xpToNext: 100,
+        streak: 0,
+        bestStreak: 0,
+        lastStudyDate: "",
+        sessionsCompleted: 0,
+        totalMinutes: 0,
+        tomesCompleted: 0,
+        dailyGoalMin: 60,
+        dailyMinutesByDate: {},
+        gold: 0,
+        loot: {}, // { [lootId]: count }
+        logs: ["Welcome to TomeQuest! Pick a foe and load a file to begin."],
+        theme: "dark",
+        soundEnabled: false,
+        soundVolume: 50,
+        reduceMotion: false,
+        tutorialSeen: false,
+        readerFontSize: 16,
+        readerLineHeight: 1.75,
+        readerPositions: {},
+        fileNotes: {},
+        subjectMinutes: {}
+      };
+    }
+
+    // Makes any save (old or new) safe to use. Converts the old loot list (array of names) to { id: count }.
+    function normalizeState(parsed) {
+      const base = defaultState();
+      const merged = {
+        ...base,
+        ...parsed,
+        dailyMinutesByDate: (parsed && parsed.dailyMinutesByDate) || {},
+        readerPositions: (parsed && parsed.readerPositions) || {},
+        fileNotes: (parsed && parsed.fileNotes) || {},
+        subjectMinutes: (parsed && parsed.subjectMinutes) || {}
+      };
+      let loot = parsed && parsed.loot;
+      const out = {};
+      if (Array.isArray(loot)) {
+        loot.forEach((name) => {
+          const found = LOOT_TABLE.find((i) => i.name === name);
+          const id = found ? found.id : "legacy|" + String(name);
+          out[id] = (out[id] || 0) + 1;
+        });
+      } else if (loot && typeof loot === "object") {
+        Object.keys(loot).forEach((id) => {
+          const n = Number(loot[id]);
+          if (n > 0) out[id] = Math.floor(n);
+        });
+      }
+      merged.loot = out;
+      merged.gold = Math.max(0, Number(merged.gold) || 0);
+      if (!Array.isArray(merged.logs)) merged.logs = base.logs;
+      return merged;
+    }
+
+    let state = loadState();
+    let selectedMonster = MONSTERS[1];
+    let customMinutesActive = null;
+    let totalSeconds = selectedMonster.minutes * 60;
+    let remainingSeconds = totalSeconds;
+    let endTimestamp = 0;
+    let timerId = null;
+    let isRunning = false;
+    let isPaused = false;
+    let currentFileName = "";
+    let currentFileCompleted = false;
+    let lastScrollTop = 0;
+    let lastScrollTime = Date.now();
+    let lastActivityTime = Date.now();
+    let scrolledTextSlice = "";
+    let pdfDarkMode = true;
+    let fileOpenedAt = 0;
+    let fireflyCount = 0;
+    let tutIndex = 0;
+    let currentPdfObjectUrl = null;
+
+    const TUTORIAL_STEPS = [
+      { title: "🦉 Step 1: Pick a Foe", body: "Win Gold and loot by finishing sprints (fleeing costs Gold). Choose a monster to set your sprint duration (5–120 min), or enter your own custom time between 10 and 90 minutes." },
+      { title: "📖 Step 2: Open Your File", body: "Load a .txt, .md, .pdf, .epub, or .pptx file in the Study Workspace. Your reading progress and position are saved automatically." },
+      { title: "⚔️ Step 3: Stay Focused & Rest", body: "Starting a sprint opens the full-screen reader. Leaving the tab or going idle pauses the timer. Take a Luma Break anytime to rest your eyes!" }
+    ];
+
+    const el = {
+      toastWrap: document.getElementById("toastWrap"),
+      storageWarning: document.getElementById("storageWarning"),
+      themeSelect: document.getElementById("themeSelect"),
+      btnSoundToggle: document.getElementById("btnSoundToggle"),
+      btnOpenStats: document.getElementById("btnOpenStats"),
+      btnCloseStats: document.getElementById("btnCloseStats"),
+      statsModalBackdrop: document.getElementById("statsModalBackdrop"),
+      btnOpenTutorial: document.getElementById("btnOpenTutorial"),
+      btnCloseTutorial: document.getElementById("btnCloseTutorial"),
+      tutorialModalBackdrop: document.getElementById("tutorialModalBackdrop"),
+      tutTitle: document.getElementById("tutTitle"),
+      tutBody: document.getElementById("tutBody"),
+      btnTutPrev: document.getElementById("btnTutPrev"),
+      btnTutNext: document.getElementById("btnTutNext"),
+      btnOpenBreak: document.getElementById("btnOpenBreak"),
+      btnCloseBreak: document.getElementById("btnCloseBreak"),
+      breakModalBackdrop: document.getElementById("breakModalBackdrop"),
+      fireflyBtn: document.getElementById("fireflyBtn"),
+      fireflyScore: document.getElementById("fireflyScore"),
+      btnBlinkTip: document.getElementById("btnBlinkTip"),
+      statLevel: document.getElementById("statLevel"),
+      statStreak: document.getElementById("statStreak"),
+      statTomes: document.getElementById("statTomes"),
+      statGold: document.getElementById("statGold"),
+      statToday: document.getElementById("statToday"),
+      xpLabel: document.getElementById("xpLabel"),
+      xpFill: document.getElementById("xpFill"),
+      goalLabel: document.getElementById("goalLabel"),
+      goalFill: document.getElementById("goalFill"),
+      monsterGrid: document.getElementById("monsterGrid"),
+      customMinutes: document.getElementById("customMinutes"),
+      sprintSubject: document.getElementById("sprintSubject"),
+      btnSetCustom: document.getElementById("btnSetCustom"),
+      timerDisplay: document.getElementById("timerDisplay"),
+      arenaStatus: document.getElementById("arenaStatus"),
+      monsterSprite: document.getElementById("monsterSprite"),
+      monsterName: document.getElementById("monsterName"),
+      hpPct: document.getElementById("hpPct"),
+      hpFill: document.getElementById("hpFill"),
+      btnStart: document.getElementById("btnStart"),
+      btnPause: document.getElementById("btnPause"),
+      btnFlee: document.getElementById("btnFlee"),
+      reduceMotionToggle: document.getElementById("reduceMotionToggle"),
+      volumeSlider: document.getElementById("volumeSlider"),
+      dailyGoalInput: document.getElementById("dailyGoalInput"),
+      btnExportSave: document.getElementById("btnExportSave"),
+      btnImportSave: document.getElementById("btnImportSave"),
+      importSaveInput: document.getElementById("importSaveInput"),
+      btnResetSave: document.getElementById("btnResetSave"),
+      lootList: document.getElementById("lootList"),
+      logList: document.getElementById("logList"),
+      btnToggleFullscreen: document.getElementById("btnToggleFullscreen"),
+      tabReader: document.getElementById("tabReader"),
+      tabBrowser: document.getElementById("tabBrowser"),
+      readerPane: document.getElementById("readerPane"),
+      browserPane: document.getElementById("browserPane"),
+      dropzone: document.getElementById("dropzone"),
+      fileInput: document.getElementById("fileInput"),
+      readerToolbar: document.getElementById("readerToolbar"),
+      fileNameBadge: document.getElementById("fileNameBadge"),
+      btnFontDec: document.getElementById("btnFontDec"),
+      btnFontInc: document.getElementById("btnFontInc"),
+      btnLineSpace: document.getElementById("btnLineSpace"),
+      btnToggleNotes: document.getElementById("btnToggleNotes"),
+      btnOpenQuiz: document.getElementById("btnOpenQuiz"),
+      notesBox: document.getElementById("notesBox"),
+      fileNotesInput: document.getElementById("fileNotesInput"),
+      btnResumePos: document.getElementById("btnResumePos"),
+      btnTogglePdfDark: document.getElementById("btnTogglePdfDark"),
+      btnCloseFile: document.getElementById("btnCloseFile"),
+      readerViewport: document.getElementById("readerViewport"),
+      pdfFrame: document.getElementById("pdfFrame"),
+      readerProgressWrap: document.getElementById("readerProgressWrap"),
+      readerProgressText: document.getElementById("readerProgressText"),
+      readerProgressFill: document.getElementById("readerProgressFill"),
+      browserUrl: document.getElementById("browserUrl"),
+      btnBrowserGo: document.getElementById("btnBrowserGo"),
+      btnBrowserExt: document.getElementById("btnBrowserExt"),
+      browserFrame: document.getElementById("browserFrame"),
+      dockSprite: document.getElementById("dockSprite"),
+      dockName: document.getElementById("dockName"),
+      dockTimer: document.getElementById("dockTimer"),
+      btnDockPause: document.getElementById("btnDockPause"),
+      btnDockFlee: document.getElementById("btnDockFlee"),
+      btnExitFocus: document.getElementById("btnExitFocus"),
+      skimModalBackdrop: document.getElementById("skimModalBackdrop"),
+      btnCloseSkim: document.getElementById("btnCloseSkim"),
+      skimInput: document.getElementById("skimInput"),
+      skimError: document.getElementById("skimError"),
+      btnSubmitSkim: document.getElementById("btnSubmitSkim"),
+      completeModalBackdrop: document.getElementById("completeModalBackdrop"),
+      btnCloseComplete: document.getElementById("btnCloseComplete"),
+      btnPickNextFile: document.getElementById("btnPickNextFile"),
+      btnResumeAfterComplete: document.getElementById("btnResumeAfterComplete"),
+      kpiTotalMin: document.getElementById("kpiTotalMin"),
+      kpiSessions: document.getElementById("kpiSessions"),
+      kpiStreak: document.getElementById("kpiStreak"),
+      kpiBestStreak: document.getElementById("kpiBestStreak"),
+      chart14d: document.getElementById("chart14d"),
+      subjectList: document.getElementById("subjectList"),
+      badgeGrid: document.getElementById("badgeGrid"),
+      quizModalBackdrop: document.getElementById("quizModalBackdrop"),
+      btnCloseQuiz: document.getElementById("btnCloseQuiz"),
+      quizPt1: document.getElementById("quizPt1"),
+      quizPt2: document.getElementById("quizPt2"),
+      quizPt3: document.getElementById("quizPt3"),
+      quizError: document.getElementById("quizError"),
+      btnSubmitQuiz: document.getElementById("btnSubmitQuiz")
+    };
+
+    function todayKey() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        return normalizeState(JSON.parse(raw));
+      } catch (e) {
+        if (document.getElementById("storageWarning")) document.getElementById("storageWarning").classList.add("show");
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        el.storageWarning.classList.remove("show");
+      } catch (e) {
+        el.storageWarning.classList.add("show");
+      }
+    }
+
+    function toast(msg) {
+      const node = document.createElement("div");
+      node.className = "toast";
+      node.textContent = msg;
+      el.toastWrap.appendChild(node);
+      setTimeout(() => node.remove(), 3400);
+    }
+
+    function playBeep(freq = 520, dur = 0.08) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = (state.soundVolume / 100) * 0.12;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function addLog(msg) {
+      state.logs.unshift(`[${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}] ${msg}`);
+      if (state.logs.length > 20) state.logs.pop();
+      renderLog();
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    }
+
+    function applyTheme(theme) {
+      const t = ["dark", "light", "purple"].includes(theme) ? theme : "dark";
+      document.documentElement.setAttribute("data-theme", t);
+      state.theme = t;
+      el.themeSelect.value = t;
+      pdfDarkMode = t !== "light";
+      updatePdfDarkClass();
+      saveState();
+    }
+
+    function updatePdfDarkClass() {
+      el.pdfFrame.classList.toggle("dark-pdf", pdfDarkMode);
+      el.btnTogglePdfDark.textContent = pdfDarkMode ? "☀️ Light PDF" : "🌙 Dark PDF";
+    }
+
+    function applyReaderTypography() {
+      el.readerViewport.style.fontSize = `${state.readerFontSize}px`;
+      el.readerViewport.style.lineHeight = String(state.readerLineHeight);
+      el.btnLineSpace.textContent = `↕ ${state.readerLineHeight}`;
+    }
+
+    function renderStats() {
+      const todayMin = state.dailyMinutesByDate[todayKey()] || 0;
+      el.statLevel.textContent = `Lv ${state.level}`;
+      el.statStreak.textContent = `${state.streak} days`;
+      el.statTomes.textContent = String(state.tomesCompleted || 0);
+      el.statGold.textContent = String(state.gold || 0);
+      el.statToday.textContent = `${todayMin} min`;
+      el.xpLabel.textContent = `${state.xp} / ${state.xpToNext} XP`;
+      el.xpFill.style.width = `${Math.min(100, (state.xp / state.xpToNext) * 100)}%`;
+      el.goalLabel.textContent = `${todayMin} / ${state.dailyGoalMin} min`;
+      el.goalFill.style.width = `${Math.min(100, (todayMin / Math.max(1, state.dailyGoalMin)) * 100)}%`;
+      el.btnSoundToggle.textContent = state.soundEnabled ? "🔊 SFX On" : "🔇 SFX Off";
+      el.reduceMotionToggle.checked = Boolean(state.reduceMotion);
+      document.body.classList.toggle("reduce-motion", Boolean(state.reduceMotion));
+      el.volumeSlider.value = String(state.soundVolume ?? 50);
+      el.dailyGoalInput.value = String(state.dailyGoalMin || 60);
+    }
+
+    function renderMonsterSelector() {
+      el.monsterGrid.innerHTML = "";
+      MONSTERS.forEach((m) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "monster-card" + (selectedMonster.id === m.id && !customMinutesActive ? " active" : "");
+        const emo = document.createElement("div");
+        emo.className = "monster-emoji";
+        emo.textContent = m.emoji;
+        const name = document.createElement("div");
+        name.className = "monster-name";
+        name.textContent = m.name;
+        const meta = document.createElement("div");
+        meta.className = "monster-meta";
+        meta.textContent = `${m.minutes} min • +${m.gold}g • +${m.xp} XP`;
+        card.append(emo, name, meta);
+        card.addEventListener("click", () => {
+          if (isRunning) { toast("Finish or flee your current sprint first."); return; }
+          selectedMonster = m;
+          customMinutesActive = null;
+          renderMonsterSelector();
+          resetArenaForSelection();
+          el.btnStart.scrollIntoView({ behavior: "smooth", block: "center" });
+          el.btnStart.classList.remove("btn-pulse");
+          void el.btnStart.offsetWidth;
+          el.btnStart.classList.add("btn-pulse");
+        });
+        el.monsterGrid.appendChild(card);
+      });
+    }
+
+    function renderLoot() {
+      el.lootList.innerHTML = "";
+      const entries = Object.entries(state.loot || {});
+      if (!entries.length) {
+        const empty = document.createElement("span");
+        empty.style.fontSize = "0.78rem";
+        empty.style.color = "var(--muted)";
+        empty.textContent = "No loot yet! Defeat a monster to claim your first relic.";
+        el.lootList.appendChild(empty);
+        return;
+      }
+      entries.forEach(([id, qty]) => {
+        const item = LOOT_TABLE.find((i) => i.id === id);
+        const card = document.createElement("div");
+        card.className = "loot-item";
+        const icon = document.createElement("div");
+        icon.className = "loot-icon";
+        icon.textContent = item ? item.icon : "🏆";
+        const body = document.createElement("div");
+        body.className = "loot-body";
+        const head = document.createElement("div");
+        head.className = "loot-head";
+        const nm = document.createElement("span");
+        nm.className = "loot-name";
+        nm.textContent = item ? item.name : id.replace(/^legacy\|/, "");
+        const badge = document.createElement("span");
+        badge.className = "rarity-badge";
+        badge.textContent = item ? item.rarity : "Relic";
+        if (item) { nm.style.color = item.color; badge.style.color = item.color; }
+        head.append(nm, badge);
+        const desc = document.createElement("div");
+        desc.className = "loot-desc";
+        desc.textContent = item ? item.desc : "A relic from an earlier version of the dungeon.";
+        body.append(head, desc);
+        const q = document.createElement("span");
+        q.className = "loot-qty";
+        q.textContent = "x" + qty;
+        card.append(icon, body, q);
+        el.lootList.appendChild(card);
+      });
+    }
+
+    function renderLog() {
+      el.logList.innerHTML = "";
+      state.logs.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "log-item";
+        row.textContent = entry;
+        el.logList.appendChild(row);
+      });
+    }
+
+    function resetArenaForSelection() {
+      const mins = customMinutesActive || selectedMonster.minutes;
+      totalSeconds = mins * 60;
+      remainingSeconds = totalSeconds;
+      el.monsterSprite.innerHTML = selectedMonster.svg || selectedMonster.emoji;
+      el.monsterName.textContent = customMinutesActive ? `Custom (${mins}m)` : selectedMonster.name;
+      el.dockSprite.textContent = selectedMonster.emoji;
+      el.dockName.textContent = el.monsterName.textContent;
+      updateTimerUI();
+      el.arenaStatus.textContent = "Ready for battle";
+      el.btnStart.disabled = false;
+      el.btnPause.disabled = true;
+      el.btnFlee.disabled = true;
+      el.btnPause.textContent = "⏸ Pause";
+      el.btnDockPause.textContent = "⏸ Pause";
+    }
+
+    function updateTimerUI() {
+      const txt = formatClock(remainingSeconds);
+      el.timerDisplay.textContent = txt;
+      el.dockTimer.textContent = txt;
+      const pct = totalSeconds > 0 ? Math.max(0, Math.round((remainingSeconds / totalSeconds) * 100)) : 0;
+      el.hpPct.textContent = `${pct}%`;
+      el.hpFill.style.width = `${pct}%`;
+    }
+
+    function awardXp(amount) {
+      state.xp += amount;
+      while (state.xp >= state.xpToNext) {
+        state.xp -= state.xpToNext;
+        state.level += 1;
+        state.xpToNext = Math.round(state.xpToNext * 1.25);
+        toast(`🎉 Level Up! You reached Lv ${state.level}!`);
+        addLog(`Leveled up to Lv ${state.level}!`);
+      }
+      renderStats();
+      saveState();
+    }
+
+    function startSprint() {
+      if (isRunning && !isPaused) return;
+      if (!isRunning) {
+        isRunning = true;
+        isPaused = false;
+        el.btnStart.disabled = true;
+        el.btnPause.disabled = false;
+        el.btnFlee.disabled = false;
+        addLog(`Started sprint vs ${el.monsterName.textContent}.`);
+      } else {
+        isPaused = false;
+      }
+      endTimestamp = Date.now() + remainingSeconds * 1000;
+      lastActivityTime = Date.now();
+      el.arenaStatus.textContent = "Fighting...";
+      el.btnPause.textContent = "⏸ Pause";
+      el.btnDockPause.textContent = "⏸ Pause";
+      document.body.classList.add("focus-mode");
+      playBeep(620, 0.1);
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (!isRunning || isPaused) return;
+        if (Date.now() - lastActivityTime > 45000) {
+          pauseSprint("Auto-paused after 45s idle. Scroll or tap to resume!");
+          return;
+        }
+        remainingSeconds = Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000));
+        updateTimerUI();
+        if (remainingSeconds <= 0) {
+          finishSprint();
+        }
+      }, 250);
+    }
+
+    function pauseSprint(reason = "") {
+      if (!isRunning || isPaused) return;
+      remainingSeconds = Math.max(0, Math.ceil((endTimestamp - Date.now()) / 1000));
+      updateTimerUI();
+      isPaused = true;
+      el.arenaStatus.textContent = "Paused";
+      el.btnPause.textContent = "▶ Resume";
+      el.btnDockPause.textContent = "▶ Resume";
+      if (reason) toast(reason);
+    }
+
+    function fleeSprint() {
+      if (!isRunning) return;
+      clearInterval(timerId);
+      isRunning = false;
+      isPaused = false;
+      document.body.classList.remove("focus-mode");
+      const foe = el.monsterName.textContent;
+      // The monster steals up to 25 Gold (20% of your pouch, never below 0)
+      const stolen = state.gold > 0 ? Math.min(25, Math.max(1, Math.ceil(state.gold * 0.2))) : 0;
+      state.gold = Math.max(0, state.gold - stolen);
+      addLog(stolen > 0 ? `Fled from ${foe}! It stole ${stolen} Gold.` : `Fled from ${foe}! Your gold pouch was empty, luckily.`);
+      toast(stolen > 0 ? `💨 You fled! ${foe} stole ${stolen} Gold.` : "💨 You fled! Nothing to steal this time.");
+      saveState();
+      renderStats();
+      resetArenaForSelection();
+    }
+
+    function finishSprint() {
+      clearInterval(timerId);
+      isRunning = false;
+      isPaused = false;
+      document.body.classList.remove("focus-mode");
+      const mins = Math.round(totalSeconds / 60);
+      const tKey = todayKey();
+      const subj = (el.sprintSubject && el.sprintSubject.value.trim()) || "General";
+      state.sessionsCompleted += 1;
+      state.totalMinutes += mins;
+      state.dailyMinutesByDate[tKey] = (state.dailyMinutesByDate[tKey] || 0) + mins;
+      state.subjectMinutes[subj] = (state.subjectMinutes[subj] || 0) + mins;
+      if (state.lastStudyDate !== tKey) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        state.streak = state.lastStudyDate === yesterday ? (state.streak || 0) + 1 : 1;
+        state.lastStudyDate = tKey;
+        if (state.streak > (state.bestStreak || 0)) state.bestStreak = state.streak;
+      }
+      const goldGain = customMinutesActive ? Math.round(mins * 2) : selectedMonster.gold;
+      const xpGain = customMinutesActive ? Math.round(mins * 3) : selectedMonster.xp;
+      state.gold = (state.gold || 0) + goldGain;
+      let dropText = "";
+      if (!customMinutesActive) {
+        const drop = LOOT_TABLE[Math.floor(Math.random() * LOOT_TABLE.length)];
+        state.loot[drop.id] = (state.loot[drop.id] || 0) + 1;
+        dropText = ` and looted "${drop.name}"`;
+        toast(`🎁 Loot drop: ${drop.icon} ${drop.name} (${drop.rarity})!`);
+      }
+      addLog(`Slayed ${el.monsterName.textContent}! +${goldGain} Gold, +${xpGain} XP${dropText}.`);
+      awardXp(xpGain);
+      renderLoot();
+      playBeep(840, 0.18);
+      toast(`🏆 Victory! Defeated ${el.monsterName.textContent}!`);
+      resetArenaForSelection();
+    }
+
+    function openStatsModal() {
+      el.kpiTotalMin.textContent = String(state.totalMinutes || 0);
+      el.kpiSessions.textContent = String(state.sessionsCompleted || 0);
+      el.kpiStreak.textContent = `${state.streak || 0}d`;
+      el.kpiBestStreak.textContent = `${state.bestStreak || 0}d`;
+      el.chart14d.innerHTML = "";
+      const days = [];
+      let maxVal = 10;
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(Date.now() - i * 86400000);
+        const key = d.toISOString().slice(0, 10);
+        const val = state.dailyMinutesByDate[key] || 0;
+        if (val > maxVal) maxVal = val;
+        days.push({ label: d.getDate(), val });
+      }
+      days.forEach((item) => {
+        const col = document.createElement("div");
+        col.className = "chart-col";
+        const bar = document.createElement("div");
+        bar.className = "chart-bar";
+        bar.style.height = `${Math.max(4, Math.round((item.val / maxVal) * 100))}%`;
+        bar.title = `${item.val} min`;
+        const day = document.createElement("div");
+        day.className = "chart-day";
+        day.textContent = String(item.label);
+        col.append(bar, day);
+        el.chart14d.appendChild(col);
+      });
+      // Subject breakdown
+      el.subjectList.innerHTML = "";
+      const entries = Object.entries(state.subjectMinutes || {}).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        el.subjectList.innerHTML = '<span style="font-size:0.78rem; color:var(--muted);">No subjects logged yet.</span>';
+      } else {
+        entries.forEach(([name, mins]) => {
+          const pill = document.createElement("span");
+          pill.className = "loot-pill";
+          pill.textContent = `${name}: ${mins} min`;
+          el.subjectList.appendChild(pill);
+        });
+      }
+      // Badges & achievements
+      const badges = [
+        { label: "⚔️ First Victory", ok: state.sessionsCompleted >= 1 },
+        { label: "🔥 7-Day Streak", ok: state.bestStreak >= 7 },
+        { label: "⏱️ 10 Hours Read", ok: state.totalMinutes >= 600 },
+        { label: "🏅 Tome Master (5)", ok: (state.tomesCompleted || 0) >= 5 },
+        { label: "🎒 Loot Collector (3)", ok: Object.keys(state.loot || {}).length >= 3 }
+      ];
+      el.badgeGrid.innerHTML = "";
+      badges.forEach((b) => {
+        const pill = document.createElement("span");
+        pill.className = "badge-pill" + (b.ok ? " unlocked" : "");
+        pill.textContent = b.ok ? `✓ ${b.label}` : b.label;
+        el.badgeGrid.appendChild(pill);
+      });
+      el.statsModalBackdrop.classList.add("open");
+    }
+
+    function openTutorial() {
+      tutIndex = 0;
+      renderTutorialStep();
+      el.tutorialModalBackdrop.classList.add("open");
+    }
+
+    function renderTutorialStep() {
+      const step = TUTORIAL_STEPS[tutIndex];
+      el.tutTitle.textContent = step.title;
+      el.tutBody.textContent = step.body;
+      el.btnTutPrev.disabled = tutIndex === 0;
+      el.btnTutNext.textContent = tutIndex === TUTORIAL_STEPS.length - 1 ? "Done!" : "Next";
+    }
+
+    function closeReaderFile() {
+      currentFileName = "";
+      currentFileCompleted = false;
+      document.body.classList.remove("has-file");
+      if (currentPdfObjectUrl) {
+        URL.revokeObjectURL(currentPdfObjectUrl);
+        currentPdfObjectUrl = null;
+      }
+      el.readerViewport.innerHTML = "";
+      el.readerViewport.classList.remove("open");
+      el.pdfFrame.src = "about:blank";
+      el.pdfFrame.classList.remove("open");
+      el.readerToolbar.classList.remove("open");
+      el.readerProgressWrap.classList.remove("open");
+      el.btnTogglePdfDark.style.display = "none";
+      el.btnResumePos.style.display = "none";
+    }
+
+    function captureScrolledTextSlice() {
+      const text = (el.readerViewport.innerText || "").replace(/\s+/g, " ").trim();
+      if (!text) return "";
+      const ratio = el.readerViewport.scrollHeight > 0 ? el.readerViewport.scrollTop / el.readerViewport.scrollHeight : 0;
+      const start = Math.max(0, Math.floor(ratio * text.length) - 250);
+      return text.slice(start, start + 600);
+    }
+
+    function updateReadingProgress() {
+      const vp = el.readerViewport;
+      if (!vp.classList.contains("open")) return;
+      const maxScroll = vp.scrollHeight - vp.clientHeight;
+      const pct = maxScroll <= 0 ? 100 : Math.min(100, Math.round((vp.scrollTop / maxScroll) * 100));
+      el.readerProgressText.textContent = `${pct}%`;
+      el.readerProgressFill.style.width = `${pct}%`;
+      if (currentFileName) {
+        state.readerPositions[currentFileName] = vp.scrollTop;
+        saveState();
+      }
+      const atBottom = maxScroll > 0 ? pct >= 98 : (Date.now() - fileOpenedAt > 2000);
+      if (atBottom && !currentFileCompleted && currentFileName) {
+        currentFileCompleted = true;
+        state.tomesCompleted = (state.tomesCompleted || 0) + 1;
+        awardXp(15);
+        addLog(`Completed tome: ${currentFileName} (+15 XP).`);
+        toast("🏅 Tome Completed! +15 XP!");
+        if (isRunning && !isPaused) {
+          pauseSprint("File finished before timer ended!");
+          el.completeModalBackdrop.classList.add("open");
+        }
+      }
+    }
+
+    function showDocCards(cards, fileName) {
+      document.body.classList.add("has-file");
+      fileOpenedAt = Date.now();
+      el.readerViewport.innerHTML = "";
+      cards.forEach((c) => {
+        const card = document.createElement("div");
+        card.className = "doc-card";
+        const head = document.createElement("div");
+        head.className = "doc-card-header";
+        head.textContent = c.title;
+        const body = document.createElement("div");
+        body.textContent = c.text;
+        card.append(head, body);
+        el.readerViewport.appendChild(card);
+      });
+      el.fileNameBadge.textContent = fileName;
+      el.pdfFrame.classList.remove("open");
+      el.btnTogglePdfDark.style.display = "none";
+      el.readerViewport.classList.add("open");
+      el.readerToolbar.classList.add("open");
+      el.readerProgressWrap.classList.add("open");
+      el.readerViewport.scrollTop = 0;
+      el.fileNotesInput.value = state.fileNotes[fileName] || "";
+      el.btnResumePos.style.display = state.readerPositions[fileName] > 40 ? "inline-flex" : "none";
+      updateReadingProgress();
+    }
+
+    async function parseEpubInSpineOrder(zip) {
+      const parser = new DOMParser();
+      let chapterPaths = [];
+      try {
+        const containerFile = zip.file("META-INF/container.xml");
+        if (containerFile) {
+          const containerXml = await containerFile.async("string");
+          const cDoc = parser.parseFromString(containerXml, "application/xml");
+          const rootfile = cDoc.querySelector("rootfile");
+          const opfPath = rootfile ? rootfile.getAttribute("full-path") : "";
+          if (opfPath && zip.file(opfPath)) {
+            const opfDir = opfPath.includes("/") ? opfPath.slice(0, opfPath.lastIndexOf("/") + 1) : "";
+            const opfXml = await zip.file(opfPath).async("string");
+            const oDoc = parser.parseFromString(opfXml, "application/xml");
+            const manifest = {};
+            oDoc.querySelectorAll("manifest > item").forEach((it) => {
+              manifest[it.getAttribute("id")] = opfDir + it.getAttribute("href");
+            });
+            oDoc.querySelectorAll("spine > itemref").forEach((ref) => {
+              const href = manifest[ref.getAttribute("idref")];
+              if (href && zip.file(href)) chapterPaths.push(href);
+            });
+          }
+        }
+      } catch (_) {}
+      if (!chapterPaths.length) {
+        chapterPaths = Object.keys(zip.files).filter((n) => /\.(xhtml|html|htm)$/i.test(n)).sort();
+      }
+      const cards = [];
+      for (let i = 0; i < chapterPaths.length; i++) {
+        const html = await zip.file(chapterPaths[i]).async("string");
+        const doc = parser.parseFromString(html, "text/html");
+        const text = (doc.body ? doc.body.innerText : "").trim();
+        if (text) cards.push({ title: `Chapter ${i + 1}`, text });
+      }
+      return cards;
+    }
+
+    async function parsePptxSlides(zip) {
+      const parser = new DOMParser();
+      const slideNames = Object.keys(zip.files)
+        .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+        .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+      const cards = [];
+      for (let i = 0; i < slideNames.length; i++) {
+        const xml = await zip.file(slideNames[i]).async("string");
+        const doc = parser.parseFromString(xml, "application/xml");
+        const texts = Array.from(doc.getElementsByTagName("a:t")).map((n) => n.textContent).filter(Boolean);
+        cards.push({ title: `Slide ${i + 1} of ${slideNames.length}`, text: texts.join("\n") || "(Empty slide)" });
+      }
+      return cards;
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      closeReaderFile();
+      currentFileName = file.name;
+      currentFileCompleted = false;
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+
+      if (ext === "txt" || ext === "md") {
+        const text = await file.text();
+        showDocCards([{ title: file.name, text }], file.name);
+        return;
+      }
+
+      if (ext === "pdf") {
+        if (window.pdfjsLib) {
+          try {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            const buf = await file.arrayBuffer();
+            const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+            const cards = [];
+            for (let i = 1; i <= pdf.numPages; i++) {
+              const page = await pdf.getPage(i);
+              const content = await page.getTextContent();
+              const text = content.items.map((it) => it.str).join(" ").trim();
+              cards.push({ title: `Page ${i} of ${pdf.numPages}`, text: text || "(No selectable text on this page)" });
+            }
+            showDocCards(cards, file.name);
+            toast(`Loaded ${pdf.numPages} PDF pages (text layer).`);
+            return;
+          } catch (_) {
+            toast("PDF.js text layer failed — using standard PDF viewer.");
+          }
+        } else {
+          toast("PDF.js unavailable (offline?) — using standard PDF viewer.");
+        }
+        currentPdfObjectUrl = URL.createObjectURL(file);
+        el.pdfFrame.src = currentPdfObjectUrl;
+        el.pdfFrame.classList.add("open");
+        document.body.classList.add("has-file");
+        el.fileNameBadge.textContent = file.name;
+        el.readerToolbar.classList.add("open");
+        el.btnTogglePdfDark.style.display = "inline-flex";
+        updatePdfDarkClass();
+        return;
+      }
+
+      if (ext === "epub" || ext === "pptx") {
+        if (!window.JSZip) {
+          toast("EPUB/PPTX needs internet to load JSZip.");
+          return;
+        }
+        try {
+          const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+          const cards = ext === "epub" ? await parseEpubInSpineOrder(zip) : await parsePptxSlides(zip);
+          if (!cards.length) {
+            toast("No readable text found in this file.");
+            return;
+          }
+          showDocCards(cards, file.name);
+        } catch (err) {
+          toast("Could not read file. EPUB/PPTX needs internet.");
+        }
+        return;
+      }
+
+      toast("Unsupported file type. Use .txt, .md, .pdf, .epub, or .pptx.");
+    }
+
+    // Event Listeners
+    el.themeSelect.addEventListener("change", (e) => applyTheme(e.target.value));
+    el.btnSoundToggle.addEventListener("click", () => {
+      state.soundEnabled = !state.soundEnabled;
+      renderStats();
+      saveState();
+      if (state.soundEnabled) playBeep(580, 0.08);
+    });
+    el.reduceMotionToggle.addEventListener("change", (e) => {
+      state.reduceMotion = e.target.checked;
+      renderStats();
+      saveState();
+    });
+    el.volumeSlider.addEventListener("input", (e) => {
+      state.soundVolume = Number(e.target.value);
+      saveState();
+    });
+    el.dailyGoalInput.addEventListener("change", (e) => {
+      state.dailyGoalMin = Math.max(10, Math.min(240, Number(e.target.value) || 60));
+      renderStats();
+      saveState();
+    });
+
+    el.btnSetCustom.addEventListener("click", () => {
+      if (isRunning) { toast("Finish or flee your current sprint first."); return; }
+      const mins = Math.max(10, Math.min(90, Number(el.customMinutes.value) || 30));
+      el.customMinutes.value = String(mins);
+      customMinutesActive = mins;
+      renderMonsterSelector();
+      resetArenaForSelection();
+      toast(`Custom sprint set to ${mins} minutes.`);
+    });
+
+    el.btnStart.addEventListener("click", startSprint);
+    el.btnPause.addEventListener("click", () => (isPaused ? startSprint() : pauseSprint("Sprint paused.")));
+    el.btnFlee.addEventListener("click", fleeSprint);
+    el.btnDockPause.addEventListener("click", () => (isPaused ? startSprint() : pauseSprint("Sprint paused.")));
+    el.btnDockFlee.addEventListener("click", fleeSprint);
+    el.btnExitFocus.addEventListener("click", () => {
+      document.body.classList.remove("focus-mode");
+      if (isRunning && !isPaused) pauseSprint("Paused because you left the reading screen.");
+    });
+
+    el.btnToggleFullscreen.addEventListener("click", () => {
+      const entering = !document.body.classList.contains("focus-mode");
+      document.body.classList.toggle("focus-mode", entering);
+      if (!entering && isRunning && !isPaused) pauseSprint("Paused because you left the reading screen.");
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && isRunning && !isPaused) {
+        pauseSprint("Paused because you switched tabs.");
+      }
+    });
+
+    ["click", "keydown", "touchstart"].forEach((evt) => {
+      document.addEventListener(evt, () => { lastActivityTime = Date.now(); }, { passive: true });
+    });
+
+    // Keyboard arrow scrolling for the file reader
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+      if (!el.readerViewport.classList.contains("open")) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        el.readerViewport.scrollBy({ top: 90, behavior: "smooth" });
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        el.readerViewport.scrollBy({ top: -90, behavior: "smooth" });
+      } else if (e.key === "PageDown") {
+        e.preventDefault();
+        el.readerViewport.scrollBy({ top: el.readerViewport.clientHeight * 0.85, behavior: "smooth" });
+      } else if (e.key === "PageUp") {
+        e.preventDefault();
+        el.readerViewport.scrollBy({ top: -el.readerViewport.clientHeight * 0.85, behavior: "smooth" });
+      } else if (e.key === " ") {
+        e.preventDefault();
+        el.readerViewport.scrollBy({ top: e.shiftKey ? -el.readerViewport.clientHeight * 0.85 : el.readerViewport.clientHeight * 0.85, behavior: "smooth" });
+      }
+    });
+
+    el.tabReader.addEventListener("click", () => {
+      el.tabReader.classList.add("active");
+      el.tabBrowser.classList.remove("active");
+      el.readerPane.style.display = "block";
+      el.browserPane.classList.remove("open");
+    });
+    el.tabBrowser.addEventListener("click", () => {
+      el.tabBrowser.classList.add("active");
+      el.tabReader.classList.remove("active");
+      el.readerPane.style.display = "none";
+      el.browserPane.classList.add("open");
+      if (isRunning && !isPaused) pauseSprint("Paused because you switched to the Study Browser.");
+    });
+
+    el.dropzone.addEventListener("click", () => el.fileInput.click());
+    el.fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+    el.dropzone.addEventListener("dragover", (e) => { e.preventDefault(); });
+    el.dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    el.btnFontDec.addEventListener("click", () => {
+      state.readerFontSize = Math.max(12, state.readerFontSize - 2);
+      applyReaderTypography();
+      saveState();
+    });
+    el.btnFontInc.addEventListener("click", () => {
+      state.readerFontSize = Math.min(28, state.readerFontSize + 2);
+      applyReaderTypography();
+      saveState();
+    });
+    el.btnLineSpace.addEventListener("click", () => {
+      const steps = [1.45, 1.75, 2.1];
+      const next = steps[(steps.indexOf(state.readerLineHeight) + 1) % steps.length];
+      state.readerLineHeight = next;
+      applyReaderTypography();
+      saveState();
+    });
+    el.btnResumePos.addEventListener("click", () => {
+      if (currentFileName && state.readerPositions[currentFileName]) {
+        el.readerViewport.scrollTop = state.readerPositions[currentFileName];
+        el.btnResumePos.style.display = "none";
+      }
+    });
+    el.btnTogglePdfDark.addEventListener("click", () => {
+      pdfDarkMode = !pdfDarkMode;
+      updatePdfDarkClass();
+    });
+    el.btnToggleNotes.addEventListener("click", () => {
+      el.notesBox.classList.toggle("open");
+      if (currentFileName) el.fileNotesInput.value = state.fileNotes[currentFileName] || "";
+    });
+    el.fileNotesInput.addEventListener("input", () => {
+      if (!currentFileName) return;
+      state.fileNotes[currentFileName] = el.fileNotesInput.value;
+      saveState();
+    });
+    el.btnOpenQuiz.addEventListener("click", () => {
+      el.quizError.textContent = "";
+      el.quizPt1.value = "";
+      el.quizPt2.value = "";
+      el.quizPt3.value = "";
+      el.quizModalBackdrop.classList.add("open");
+    });
+    el.btnCloseQuiz.addEventListener("click", () => el.quizModalBackdrop.classList.remove("open"));
+    el.btnSubmitQuiz.addEventListener("click", () => {
+      const p1 = el.quizPt1.value.trim();
+      const p2 = el.quizPt2.value.trim();
+      const p3 = el.quizPt3.value.trim();
+      if (!p1 || !p2 || !p3) {
+        el.quizError.textContent = "Please fill in all 3 key points.";
+        return;
+      }
+      el.quizModalBackdrop.classList.remove("open");
+      awardXp(20);
+      addLog("Completed Luma's Quiz Me mini-battle (+20 XP).");
+      toast("🧠 Quiz complete! +20 XP earned!");
+    });
+    el.btnCloseFile.addEventListener("click", closeReaderFile);
+
+    // Scroll progress + Anti-skim detector
+    el.readerViewport.addEventListener("scroll", () => {
+      lastActivityTime = Date.now();
+      const now = Date.now();
+      const dt = Math.max(1, now - lastScrollTime);
+      const dy = Math.abs(el.readerViewport.scrollTop - lastScrollTop);
+      const speed = (dy / dt) * 1000;
+      if (dy > 160 && speed > 1400 && isRunning && !isPaused && !el.skimModalBackdrop.classList.contains("open")) {
+        scrolledTextSlice = captureScrolledTextSlice();
+        pauseSprint("Luma caught rapid scrolling!");
+        el.skimError.textContent = "";
+        el.skimInput.value = "";
+        el.skimModalBackdrop.classList.add("open");
+      }
+      lastScrollTop = el.readerViewport.scrollTop;
+      lastScrollTime = now;
+      updateReadingProgress();
+    }, { passive: true });
+
+    el.btnSubmitSkim.addEventListener("click", () => {
+      const ans = el.skimInput.value.trim().toLowerCase();
+      const words = ans.split(/\s+/).filter((w) => w.length >= 2);
+      if (words.length < 4) {
+        el.skimError.textContent = "Please write at least 4 words.";
+        return;
+      }
+      if (scrolledTextSlice) {
+        const stopWords = new Set(["the", "and", "for", "that", "this", "with", "from", "are", "was", "were", "have", "has", "had", "not", "but", "you", "your", "can", "will", "about", "into", "more", "some", "what", "when", "where", "which", "there", "their", "been", "also", "than", "then"]);
+        const sliceWords = new Set((scrolledTextSlice.toLowerCase().match(/[a-z]{3,}/g) || []).filter((w) => !stopWords.has(w)));
+        const answerWords = Array.from(new Set((ans.match(/[a-z]{3,}/g) || []).filter((w) => !stopWords.has(w))));
+        const matched = answerWords.filter((w) => sliceWords.has(w));
+        if (sliceWords.size >= 2 && matched.length < 2) {
+          el.skimError.textContent = `Include at least 2 real words from the section you scrolled past (matched ${matched.length}/2).`;
+          return;
+        }
+      }
+      el.skimModalBackdrop.classList.remove("open");
+      startSprint();
+    });
+    el.btnCloseSkim.addEventListener("click", () => el.skimModalBackdrop.classList.remove("open"));
+
+    // Complete modal
+    el.btnCloseComplete.addEventListener("click", () => el.completeModalBackdrop.classList.remove("open"));
+    el.btnPickNextFile.addEventListener("click", () => {
+      el.completeModalBackdrop.classList.remove("open");
+      el.fileInput.click();
+    });
+    el.btnResumeAfterComplete.addEventListener("click", () => {
+      el.completeModalBackdrop.classList.remove("open");
+      startSprint();
+    });
+
+    // Browser
+    el.btnBrowserGo.addEventListener("click", () => {
+      let url = el.browserUrl.value.trim();
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      el.browserUrl.value = url;
+      el.browserFrame.src = url;
+      el.btnBrowserExt.href = url;
+    });
+
+    // Export / Import / Reset Save
+    el.btnExportSave.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `tomequest_save_${todayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast("Save exported!");
+    });
+    el.btnImportSave.addEventListener("click", () => el.importSaveInput.click());
+    el.importSaveInput.addEventListener("change", async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (!parsed || typeof parsed !== "object" || typeof parsed.level !== "number") {
+          throw new Error("not a TomeQuest save");
+        }
+        state = normalizeState(parsed);
+        applyTheme(state.theme);
+        applyReaderTypography();
+        renderStats();
+        renderLoot();
+        renderLog();
+        saveState();
+        toast("Save imported successfully!");
+      } catch (_) {
+        toast("That file is not a valid TomeQuest save.");
+      }
+    });
+    el.btnResetSave.addEventListener("click", () => {
+      state = defaultState();
+      applyTheme(state.theme);
+      applyReaderTypography();
+      renderStats();
+      renderLoot();
+      renderLog();
+      resetArenaForSelection();
+      saveState();
+      toast("Save reset to fresh start.");
+    });
+
+    // Stats / Tutorial / Break modals
+    if (el.btnOpenStats) el.btnOpenStats.addEventListener("click", openStatsModal);
+    if (el.btnCloseStats) el.btnCloseStats.addEventListener("click", () => el.statsModalBackdrop.classList.remove("open"));
+    if (el.statsModalBackdrop) el.statsModalBackdrop.addEventListener("click", (e) => {
+      if (e.target === el.statsModalBackdrop) el.statsModalBackdrop.classList.remove("open");
+    });
+
+    el.btnOpenTutorial.addEventListener("click", openTutorial);
+    el.btnCloseTutorial.addEventListener("click", () => {
+      state.tutorialSeen = true;
+      saveState();
+      el.tutorialModalBackdrop.classList.remove("open");
+    });
+    el.btnTutPrev.addEventListener("click", () => {
+      if (tutIndex > 0) { tutIndex--; renderTutorialStep(); }
+    });
+    el.btnTutNext.addEventListener("click", () => {
+      if (tutIndex < TUTORIAL_STEPS.length - 1) {
+        tutIndex++;
+        renderTutorialStep();
+      } else {
+        state.tutorialSeen = true;
+        saveState();
+        el.tutorialModalBackdrop.classList.remove("open");
+      }
+    });
+
+    el.btnOpenBreak.addEventListener("click", () => el.breakModalBackdrop.classList.add("open"));
+    el.btnCloseBreak.addEventListener("click", () => el.breakModalBackdrop.classList.remove("open"));
+    el.fireflyBtn.addEventListener("click", () => {
+      fireflyCount += 1;
+      el.fireflyScore.textContent = `Fireflies tapped: ${fireflyCount}`;
+      el.fireflyBtn.style.left = `${10 + Math.random() * 78}%`;
+      el.fireflyBtn.style.top = `${10 + Math.random() * 72}%`;
+      playBeep(700, 0.06);
+    });
+    el.btnBlinkTip.addEventListener("click", () => toast("Inhale 4s • Blink softly • Exhale 6s"));
+
+    // Boot
+    try {
+      applyTheme(state.theme);
+      applyReaderTypography();
+      renderStats();
+      renderMonsterSelector();
+      renderLoot();
+      renderLog();
+      resetArenaForSelection();
+      saveState();
+      if (!state.tutorialSeen) openTutorial();
+    } catch (bootErr) {
+      console.error("TomeQuest boot error:", bootErr);
+    }
+  </script>
+</body>
+</html>
